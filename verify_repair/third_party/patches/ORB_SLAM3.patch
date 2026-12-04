@@ -1,0 +1,274 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 016e743..043163c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -28,6 +28,10 @@ else()
+    message(FATAL_ERROR "The compiler ${CMAKE_CXX_COMPILER} has no C++11 support. Please use a different C++ compiler.")
+ endif()
+ 
++# Pangolin 0.8 requires C++14; ORB-SLAM3 code remains otherwise unchanged.
++set(CMAKE_CXX_STANDARD 14)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
++
+ LIST(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake_modules)
+ 
+ find_package(OpenCV 4.4)
+@@ -186,6 +190,11 @@ if(realsense2_FOUND)
+     target_link_libraries(stereo_realsense_D435i ${PROJECT_NAME})
+ endif()
+ 
++# Benchmark executable (monocular, viewer disabled)
++set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Benchmark)
++add_executable(orb_slam3_benchmark Examples/Benchmark/orb_slam3_benchmark.cc)
++target_link_libraries(orb_slam3_benchmark ${PROJECT_NAME})
++
+ #Monocular examples
+ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Monocular)
+ 
+diff --git a/include/Frame.h b/include/Frame.h
+index 572073f..db1a5dc 100644
+--- a/include/Frame.h
++++ b/include/Frame.h
+@@ -246,6 +246,17 @@ public:
+     std::vector<bool> mvbOutlier;
+     int mnCloseMPs;
+ 
++    // Read-only diagnostics from the most recent visual pose optimization.
++    // These values never participate in a tracking decision. Candidates are
++    // admitted to PoseOptimization; accepted/rejected are its final robust
++    // classification (not a RANSAC classification).
++    int mBenchmarkPoseCandidates = -1;
++    int mBenchmarkPoseAccepted = -1;
++    int mBenchmarkPoseRejected = -1;
++    double mBenchmarkReprojectionMean = -1.0;
++    double mBenchmarkReprojectionMedian = -1.0;
++    double mBenchmarkReprojectionRMSE = -1.0;
++
+     // Keypoints are assigned to cells in a grid to reduce matching complexity when projecting MapPoints.
+     static float mfGridElementWidthInv;
+     static float mfGridElementHeightInv;
+diff --git a/include/System.h b/include/System.h
+index 872c86e..2b4d4f3 100644
+--- a/include/System.h
++++ b/include/System.h
+@@ -152,6 +152,10 @@ public:
+     // See format details at: http://vision.in.tum.de/data/datasets/rgbd-dataset
+     void SaveKeyFrameTrajectoryTUM(const string &filename);
+ 
++    // Full-frame TUM export for monocular runs. Uses post-optimization
++    // reference-keyframe poses and exports only the largest atlas map.
++    void SaveTrajectoryTUMMonocular(const string &filename);
++
+     void SaveTrajectoryEuRoC(const string &filename);
+     void SaveKeyFrameTrajectoryEuRoC(const string &filename);
+ 
+@@ -175,8 +179,30 @@ public:
+     // You can call this right after TrackMonocular (or stereo or RGBD)
+     int GetTrackingState();
+     std::vector<MapPoint*> GetTrackedMapPoints();
++    // Snapshot of all map points retained by the atlas for offline export.
++    std::vector<MapPoint*> GetAllMapPoints();
+     std::vector<cv::KeyPoint> GetTrackedKeyPointsUn();
+ 
++    struct BenchmarkFrameStats {
++        int detectedKeypoints = -1;
++        int trackedMapPoints = -1;
++        int poseCandidates = -1;
++        int poseAccepted = -1;
++        int poseRejected = -1;
++        double reprojectionMean = -1.0;
++        double reprojectionMedian = -1.0;
++        double reprojectionRMSE = -1.0;
++        double mapPointFrameLifetimeMean = -1.0;
++        double mapPointFrameLifetimeMedian = -1.0;
++        double mapPointObservationsMean = -1.0;
++        double mapPointObservationsMedian = -1.0;
++        long unsigned int activeKeyframes = 0;
++        long unsigned int validMapPoints = 0;
++        int atlasMaps = 0;
++        int mapChangeIndex = 0;
++    };
++    BenchmarkFrameStats GetBenchmarkFrameStats();
++
+     // For debugging
+     double GetTimeFromIMUInit();
+     bool isLost();
+diff --git a/src/Optimizer.cc b/src/Optimizer.cc
+index b785be3..270d762 100644
+--- a/src/Optimizer.cc
++++ b/src/Optimizer.cc
+@@ -813,6 +813,12 @@ void Optimizer::FullInertialBA(Map *pMap, int its, const bool bFixLocal, const l
+ 
+ int Optimizer::PoseOptimization(Frame *pFrame)
+ {
++    pFrame->mBenchmarkPoseCandidates = 0;
++    pFrame->mBenchmarkPoseAccepted = 0;
++    pFrame->mBenchmarkPoseRejected = 0;
++    pFrame->mBenchmarkReprojectionMean = -1.0;
++    pFrame->mBenchmarkReprojectionMedian = -1.0;
++    pFrame->mBenchmarkReprojectionRMSE = -1.0;
+     g2o::SparseOptimizer optimizer;
+     g2o::BlockSolver_6_3::LinearSolverType * linearSolver;
+ 
+@@ -993,8 +999,12 @@ int Optimizer::PoseOptimization(Frame *pFrame)
+     }
+     }
+ 
++    pFrame->mBenchmarkPoseCandidates = nInitialCorrespondences;
+     if(nInitialCorrespondences<3)
++    {
++        pFrame->mBenchmarkPoseRejected = nInitialCorrespondences;
+         return 0;
++    }
+ 
+     // We perform 4 optimizations, after each optimization we classify observation as inlier/outlier
+     // At the next optimization, outliers are not included, but at the end they can be classified as inliers again.
+@@ -1110,6 +1120,36 @@ int Optimizer::PoseOptimization(Frame *pFrame)
+             SE3quat_recov.translation().cast<float>());
+     pFrame->SetPose(pose);
+ 
++    // Compute unweighted pixel residuals after optimization. This read-only
++    // pass is intentionally downstream of every tracking decision.
++    vector<double> residuals;
++    residuals.reserve(vpEdgesMono.size() + vpEdgesMono_FHR.size());
++    for(size_t i=0; i<vpEdgesMono.size(); ++i)
++    {
++        vpEdgesMono[i]->computeError();
++        if(!pFrame->mvbOutlier[vnIndexEdgeMono[i]])
++            residuals.push_back(vpEdgesMono[i]->error().norm());
++    }
++    for(size_t i=0; i<vpEdgesMono_FHR.size(); ++i)
++    {
++        vpEdgesMono_FHR[i]->computeError();
++        if(!pFrame->mvbOutlier[vnIndexEdgeRight[i]])
++            residuals.push_back(vpEdgesMono_FHR[i]->error().norm());
++    }
++    pFrame->mBenchmarkPoseAccepted = nInitialCorrespondences-nBad;
++    pFrame->mBenchmarkPoseRejected = nBad;
++    if(!residuals.empty())
++    {
++        double sum = 0.0, sumsq = 0.0;
++        for(double value : residuals) { sum += value; sumsq += value*value; }
++        vector<double> ordered = residuals;
++        sort(ordered.begin(), ordered.end());
++        const size_t middle = ordered.size()/2;
++        pFrame->mBenchmarkReprojectionMean = sum/residuals.size();
++        pFrame->mBenchmarkReprojectionMedian = ordered.size()%2 ? ordered[middle] : 0.5*(ordered[middle-1]+ordered[middle]);
++        pFrame->mBenchmarkReprojectionRMSE = sqrt(sumsq/residuals.size());
++    }
++
+     return nInitialCorrespondences-nBad;
+ }
+ 
+diff --git a/src/System.cc b/src/System.cc
+index 60d9c51..5c63cb3 100644
+--- a/src/System.cc
++++ b/src/System.cc
+@@ -1330,6 +1330,11 @@ vector<MapPoint*> System::GetTrackedMapPoints()
+     return mTrackedMapPoints;
+ }
+ 
++vector<MapPoint*> System::GetAllMapPoints()
++{
++    return mpAtlas->GetAllMapPoints();
++}
++
+ vector<cv::KeyPoint> System::GetTrackedKeyPointsUn()
+ {
+     unique_lock<mutex> lock(mMutexState);
+@@ -1545,5 +1550,95 @@ string System::CalculateCheckSum(string filename, int type)
+     return checksum;
+ }
+ 
++void System::SaveTrajectoryTUMMonocular(const string &filename)
++{
++    vector<Map*> maps = mpAtlas->GetAllMaps();
++    Map* selected = NULL;
++    size_t largest = 0;
++    for(Map* map : maps)
++    {
++        const size_t count = map ? map->GetAllKeyFrames().size() : 0;
++        if(count > largest) { largest = count; selected = map; }
++    }
++    ofstream output(filename.c_str());
++    output << fixed;
++    if(!selected || largest == 0) return;
++
++    vector<KeyFrame*> keyframes = selected->GetAllKeyFrames();
++    sort(keyframes.begin(), keyframes.end(), KeyFrame::lId);
++    const Sophus::SE3f Tw0 = keyframes.front()->GetPoseInverse();
++    list<KeyFrame*>::iterator reference = mpTracker->mlpReferences.begin();
++    list<double>::iterator timestamp = mpTracker->mlFrameTimes.begin();
++    list<bool>::iterator lost = mpTracker->mlbLost.begin();
++    for(list<Sophus::SE3f>::iterator relative = mpTracker->mlRelativeFramePoses.begin();
++        relative != mpTracker->mlRelativeFramePoses.end() &&
++        reference != mpTracker->mlpReferences.end() &&
++        timestamp != mpTracker->mlFrameTimes.end() && lost != mpTracker->mlbLost.end();
++        ++relative, ++reference, ++timestamp, ++lost)
++    {
++        if(*lost || !*reference) continue;
++        KeyFrame* keyframe = *reference;
++        Sophus::SE3f parentTransform;
++        while(keyframe && keyframe->isBad())
++        {
++            parentTransform = parentTransform * keyframe->mTcp;
++            keyframe = keyframe->GetParent();
++        }
++        if(!keyframe || keyframe->GetMap() != selected) continue;
++        const Sophus::SE3f Tcw = (*relative) * parentTransform * keyframe->GetPose() * Tw0;
++        const Sophus::SE3f Twc = Tcw.inverse();
++        const Eigen::Vector3f translation = Twc.translation();
++        const Eigen::Quaternionf quaternion = Twc.unit_quaternion();
++        output << setprecision(9) << *timestamp << " " << translation.x() << " "
++               << translation.y() << " " << translation.z() << " "
++               << quaternion.x() << " " << quaternion.y() << " "
++               << quaternion.z() << " " << quaternion.w() << endl;
++    }
++}
++
++System::BenchmarkFrameStats System::GetBenchmarkFrameStats()
++{
++    unique_lock<mutex> stateLock(mMutexState);
++    BenchmarkFrameStats stats;
++    const Frame &frame = mpTracker->mCurrentFrame;
++    stats.detectedKeypoints = frame.N;
++    stats.poseCandidates = frame.mBenchmarkPoseCandidates;
++    stats.poseAccepted = frame.mBenchmarkPoseAccepted;
++    stats.poseRejected = frame.mBenchmarkPoseRejected;
++    stats.reprojectionMean = frame.mBenchmarkReprojectionMean;
++    stats.reprojectionMedian = frame.mBenchmarkReprojectionMedian;
++    stats.reprojectionRMSE = frame.mBenchmarkReprojectionRMSE;
++    stats.trackedMapPoints = 0;
++
++    vector<double> lifetimes, observations;
++    for(size_t index=0; index<frame.mvpMapPoints.size(); ++index)
++    {
++        MapPoint* point = frame.mvpMapPoints[index];
++        if(!point || point->isBad()) continue;
++        if(index < frame.mvbOutlier.size() && frame.mvbOutlier[index]) continue;
++        ++stats.trackedMapPoints;
++        lifetimes.push_back(max(0L, static_cast<long>(frame.mnId)-point->mnFirstFrame+1));
++        observations.push_back(point->Observations());
++    }
++    const auto summarize = [](vector<double> values, double &mean, double &median)
++    {
++        if(values.empty()) return;
++        double total = 0.0;
++        for(double value : values) total += value;
++        sort(values.begin(), values.end());
++        mean = total/values.size();
++        const size_t middle = values.size()/2;
++        median = values.size()%2 ? values[middle] : 0.5*(values[middle-1]+values[middle]);
++    };
++    summarize(lifetimes, stats.mapPointFrameLifetimeMean, stats.mapPointFrameLifetimeMedian);
++    summarize(observations, stats.mapPointObservationsMean, stats.mapPointObservationsMedian);
++    stats.activeKeyframes = mpAtlas->KeyFramesInMap();
++    stats.validMapPoints = mpAtlas->MapPointsInMap();
++    stats.atlasMaps = mpAtlas->CountMaps();
++    Map* currentMap = mpAtlas->GetCurrentMap();
++    stats.mapChangeIndex = currentMap ? currentMap->GetMapChangeIndex() : 0;
++    return stats;
++}
++
+ } //namespace ORB_SLAM
+ 

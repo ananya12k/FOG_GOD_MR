@@ -1,0 +1,17 @@
+{
+ "name": "fs_vhs_s0",
+ "lvs_worlds": "",
+ "p_subt": 1.0,
+ "p_clear": 0.15,
+ "minutes": 35.0,
+ "bs": 2,
+ "lr": 5e-05,
+ "kp": 1024,
+ "w_score": 1.0,
+ "w_desc": 1.0,
+ "w_kp": 1.0,
+ "tau": 0.05,
+ "seed": 0,
+ "fog": "vhs",
+ "init": ""
+}

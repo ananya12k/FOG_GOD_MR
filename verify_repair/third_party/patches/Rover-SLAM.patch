@@ -1,0 +1,95 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 08502bf..86431a7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -35,7 +35,7 @@ LIST(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake_modules)
+ # 要保证整个工程的opencv版本一致，包括dbow，源码以及ros相关的
+ # 3 4 都可以正常运行//必须要opencv3.4.13,要不然会在加载词袋处卡住
+ 
+-find_package(OpenCV 3.4.13 REQUIRED)
++find_package(OpenCV REQUIRED)
+    if(NOT OpenCV_FOUND)
+       message(FATAL_ERROR "OpenCV > 3.2 not found.")
+    endif()
+@@ -54,13 +54,17 @@ find_package(Gflags REQUIRED)
+ find_package(Glog REQUIRED)
+ # find_package(realsense2)
+ 
++set(ONNXRUNTIME_ROOT
++    "${PROJECT_SOURCE_DIR}/../deps/onnxruntime/onnxruntime-linux-x64-gpu-1.16.3"
++    CACHE PATH "Path to ONNX Runtime GPU 1.16.3")
++
+ include_directories(
+ ${PROJECT_SOURCE_DIR}
+ ${PROJECT_SOURCE_DIR}/include
+ ${PROJECT_SOURCE_DIR}/include/CameraModels
+ ${PROJECT_SOURCE_DIR}/Thirdparty/Sophus
+ ${EIGEN3_INCLUDE_DIR}
+-/media/xiao/data3/learning-slam/onnxruntime-linux-x64-gpu-1.16.3/include
++${ONNXRUNTIME_ROOT}/include
+ ${CUDA_INCLUDE_DIRS}
+ ${Boost_INCLUDE_DIRS}
+ ${YAML_CPP_INCLUDE_DIR}
+@@ -158,7 +162,7 @@ ${PROJECT_SOURCE_DIR}/Thirdparty/DBoW3/lib/libDBoW3.so
+ ${PROJECT_SOURCE_DIR}/Thirdparty/g2o/lib/libg2o.so
+ -lboost_serialization
+ -lcrypto
+-/usr/local/lib/libonnxruntime.so
++${ONNXRUNTIME_ROOT}/lib/libonnxruntime.so
+ )
+ 
+ 
+@@ -185,6 +189,11 @@ add_executable(mono_tum_vi
+         Examples/Monocular/mono_tum_vi.cc)
+ target_link_libraries(mono_tum_vi ${PROJECT_NAME})
+ 
++set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Benchmark)
++add_executable(rover_slam_benchmark
++        Examples/Benchmark/rover_slam_benchmark.cc)
++target_link_libraries(rover_slam_benchmark ${PROJECT_NAME})
++
+ 
+ #Monocular inertial examples
+ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Monocular-Inertial)
+diff --git a/Thirdparty/DBoW3/CMakeLists.txt b/Thirdparty/DBoW3/CMakeLists.txt
+index d4df25e..1617c22 100644
+--- a/Thirdparty/DBoW3/CMakeLists.txt
++++ b/Thirdparty/DBoW3/CMakeLists.txt
+@@ -28,7 +28,7 @@ set(SRCS_DBOW3
+ 
+ 
+ # find_package(OpenCV 4 REQUIRED)
+-find_package(OpenCV 3.4.13 REQUIRED)
++find_package(OpenCV REQUIRED)
+ if(NOT OpenCV_FOUND)
+    find_package(OpenCV 2.4.3 QUIET)
+    if(NOT OpenCV_FOUND)
+diff --git a/include/System.h b/include/System.h
+index 6184f3f..5566dc2 100644
+--- a/include/System.h
++++ b/include/System.h
+@@ -176,6 +176,8 @@ public:
+     // You can call this right after TrackMonocular (or stereo or RGBD)
+     int GetTrackingState();
+     std::vector<MapPoint*> GetTrackedMapPoints();
++    // Snapshot of all map points retained by the atlas for offline export.
++    std::vector<MapPoint*> GetAllMapPoints();
+     std::vector<cv::KeyPoint> GetTrackedKeyPointsUn();
+ 
+     // For debugging
+diff --git a/src/System.cc b/src/System.cc
+index a9c95ac..8d22612 100644
+--- a/src/System.cc
++++ b/src/System.cc
+@@ -1399,6 +1399,11 @@ vector<MapPoint*> System::GetTrackedMapPoints()
+     return mTrackedMapPoints;
+ }
+ 
++vector<MapPoint*> System::GetAllMapPoints()
++{
++    return mpAtlas->GetAllMapPoints();
++}
++
+ vector<cv::KeyPoint> System::GetTrackedKeyPointsUn()
+ {
+     unique_lock<mutex> lock(mMutexState);

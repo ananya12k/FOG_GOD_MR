@@ -1,0 +1,388 @@
+diff --git a/.vscode/c_cpp_properties.json b/.vscode/c_cpp_properties.json
+deleted file mode 100644
+index 3b6ecf3..0000000
+--- a/.vscode/c_cpp_properties.json
++++ /dev/null
+@@ -1,25 +0,0 @@
+-{
+-    "configurations": [
+-        {
+-            "name": "Linux",
+-            "includePath": [
+-                "${workspaceFolder}/**",
+-                "/media/xiao/data3/learning-slam/TensorRT-8.4.1.5/include",
+-                "/usr/local/include/eigen3",
+-                "${workspaceFolder}/include",
+-                "${workspaceFolder}/include/Matchers"
+-            ],
+-            "defines": [
+-                "_DEBUG",
+-                "UNICODE",
+-                "_UNICODE"
+-            ],
+-            "windowsSdkVersion": "10.0.18362.0",
+-            "compilerPath": "/usr/bin/g++",
+-            "cStandard": "c11",
+-            "cppStandard": "c++17",
+-            "intelliSenseMode": "msvc-x64"
+-        }
+-    ],
+-    "version": 4
+-}
+\ No newline at end of file
+diff --git a/.vscode/launch.json b/.vscode/launch.json
+deleted file mode 100644
+index a470845..0000000
+--- a/.vscode/launch.json
++++ /dev/null
+@@ -1,99 +0,0 @@
+-{
+-    "version": "0.2",
+-    "configurations": [
+-        
+-        {
+-            "name": "Monocular",
+-            "type": "cppdbg",
+-            "request": "launch",
+-            "program": "/media/xiao/data3/learning-slam/Rover-slam/Examples/Monocular/mono_euroc", // 指定可执行文件路径
+-            "args": [
+-                "/media/xiao/data3/learning-slam/Rover-slam/Vocabulary/voc_binary_tartan_8u_6.yml.gz",
+-                "Examples/Monocular/EuRoC.yaml",
+-                "/media/xiao/data3/slamdataset/euroc/V202",
+-                "/media/xiao/data3/learning-slam/Rover-slam/Examples/Monocular/EuRoC_TimeStamps/V202.txt",
+-                
+-            ], // 可选：指定运行时的参数
+-            "cwd": "${workspaceFolder}",
+-            "externalConsole": false,
+-            "MIMode": "gdb",
+-            "setupCommands": [
+-                {
+-                    "description": "Enable pretty-printing for gdb",
+-                    "text": "-enable-pretty-printing",
+-                    "ignoreFailures": true
+-                }
+-            ]
+-        },
+-
+-        {
+-            "name": "Monocular-Inertial",
+-            "type": "cppdbg",
+-            "request": "launch",
+-            "program": "/media/xiao/data3/learning-slam/Rover-slam/Examples/Monocular-Inertial/mono_inertial_euroc", 
+-            "args": [
+-                "/media/xiao/data3/learning-slam/ORB_SLAM3_detailed_comments/Vocabulary/voc_binary_tartan_8u_6.yml.gz",
+-                "Examples/Monocular-Inertial/EuRoC.yaml",
+-                "/media/xiao/data3/slamdataset/euroc/V203",
+-                "/media/xiao/data3/learning-slam/Rover-slam/Examples/Monocular-Inertial/EuRoC_TimeStamps/V203.txt"
+-            ], 
+-            "cwd": "${workspaceFolder}",
+-            "externalConsole": false,
+-            "MIMode": "gdb",
+-            "setupCommands": [
+-                {
+-                    "description": "Enable pretty-printing for gdb",
+-                    "text": "-enable-pretty-printing",
+-                    "ignoreFailures": true
+-                }
+-            ]
+-        },
+-        {
+-            "name": "Monocular-Inertial-tum",
+-            "type": "cppdbg",
+-            "request": "launch",
+-            "program": "/media/xiao/data3/learning-slam/Rover-slam/Examples/Monocular-Inertial/mono_inertial_tum_vi", // 指定可执行文件路径
+-            "args": [
+-                "/media/xiao/data3/learning-slam/Rover-slam/Vocabulary/voc_binary_tartan_8u_6.yml.gz",
+-                "Examples/Monocular-Inertial/TUM_512.yaml",
+-                "/media/xiao/data3/slamdataset/dataset-corridor3_512_16/mav0/cam0/data",
+-                "Examples/Monocular-Inertial/TUM_TimeStamps/dataset-corridor3_512.txt",
+-                "Examples/Monocular-Inertial/TUM_IMU/dataset-corridor3_512.txt",
+-                "dataset-corridor3_512_monoi"
+-            ], // 可选：指定运行时的参数
+-            "cwd": "${workspaceFolder}",
+-            "externalConsole": false,
+-            "MIMode": "gdb",
+-            "setupCommands": [
+-                {
+-                    "description": "Enable pretty-printing for gdb",
+-                    "text": "-enable-pretty-printing",
+-                    "ignoreFailures": true
+-                }
+-            ]
+-        },
+-        {
+-            "name": "stereo-Inertial",
+-            "type": "cppdbg",
+-            "request": "launch",
+-            "program": "/media/xiao/data3/learning-slam/ORB_SLAM3_detailed_comments/Examples/Stereo-Inertial/stereo_inertial_euroc", // 指定可执行文件路径
+-            "args": [
+-                "/media/xiao/data3/learning-slam/ORB_SLAM3_detailed_comments/Vocabulary/voc_binary_tartan_8u_6.yml.gz",
+-                "Examples/Stereo-Inertial/EuRoC.yaml",
+-                "/media/xiao/data3/slamdataset/euroc/V203",
+-                "/media/xiao/data3/learning-slam/ORB_SLAM3_detailed_comments/Examples/Stereo/EuRoC_TimeStamps/V203.txt",
+-                "V203_si"
+-            ], // 可选：指定运行时的参数
+-            "cwd": "${workspaceFolder}",
+-            "externalConsole": false,
+-            "MIMode": "gdb",
+-            "setupCommands": [
+-                {
+-                    "description": "Enable pretty-printing for gdb",
+-                    "text": "-enable-pretty-printing",
+-                    "ignoreFailures": true
+-                }
+-            ]
+-        }
+-    ]
+-}
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 08502bf..86431a7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -35,7 +35,7 @@ LIST(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake_modules)
+ # 要保证整个工程的opencv版本一致，包括dbow，源码以及ros相关的
+ # 3 4 都可以正常运行//必须要opencv3.4.13,要不然会在加载词袋处卡住
+ 
+-find_package(OpenCV 3.4.13 REQUIRED)
++find_package(OpenCV REQUIRED)
+    if(NOT OpenCV_FOUND)
+       message(FATAL_ERROR "OpenCV > 3.2 not found.")
+    endif()
+@@ -54,13 +54,17 @@ find_package(Gflags REQUIRED)
+ find_package(Glog REQUIRED)
+ # find_package(realsense2)
+ 
++set(ONNXRUNTIME_ROOT
++    "${PROJECT_SOURCE_DIR}/../deps/onnxruntime/onnxruntime-linux-x64-gpu-1.16.3"
++    CACHE PATH "Path to ONNX Runtime GPU 1.16.3")
++
+ include_directories(
+ ${PROJECT_SOURCE_DIR}
+ ${PROJECT_SOURCE_DIR}/include
+ ${PROJECT_SOURCE_DIR}/include/CameraModels
+ ${PROJECT_SOURCE_DIR}/Thirdparty/Sophus
+ ${EIGEN3_INCLUDE_DIR}
+-/media/xiao/data3/learning-slam/onnxruntime-linux-x64-gpu-1.16.3/include
++${ONNXRUNTIME_ROOT}/include
+ ${CUDA_INCLUDE_DIRS}
+ ${Boost_INCLUDE_DIRS}
+ ${YAML_CPP_INCLUDE_DIR}
+@@ -158,7 +162,7 @@ ${PROJECT_SOURCE_DIR}/Thirdparty/DBoW3/lib/libDBoW3.so
+ ${PROJECT_SOURCE_DIR}/Thirdparty/g2o/lib/libg2o.so
+ -lboost_serialization
+ -lcrypto
+-/usr/local/lib/libonnxruntime.so
++${ONNXRUNTIME_ROOT}/lib/libonnxruntime.so
+ )
+ 
+ 
+@@ -185,6 +189,11 @@ add_executable(mono_tum_vi
+         Examples/Monocular/mono_tum_vi.cc)
+ target_link_libraries(mono_tum_vi ${PROJECT_NAME})
+ 
++set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Benchmark)
++add_executable(rover_slam_benchmark
++        Examples/Benchmark/rover_slam_benchmark.cc)
++target_link_libraries(rover_slam_benchmark ${PROJECT_NAME})
++
+ 
+ #Monocular inertial examples
+ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/Examples/Monocular-Inertial)
+diff --git a/Thirdparty/DBoW3/.vscode/settings.json b/Thirdparty/DBoW3/.vscode/settings.json
+deleted file mode 100644
+index 31c76be..0000000
+--- a/Thirdparty/DBoW3/.vscode/settings.json
++++ /dev/null
+@@ -1,68 +0,0 @@
+-{
+-    "files.associations": {
+-        "iosfwd": "cpp",
+-        "cctype": "cpp",
+-        "clocale": "cpp",
+-        "cmath": "cpp",
+-        "csignal": "cpp",
+-        "cstdarg": "cpp",
+-        "cstddef": "cpp",
+-        "cstdio": "cpp",
+-        "cstdlib": "cpp",
+-        "cstring": "cpp",
+-        "ctime": "cpp",
+-        "cwchar": "cpp",
+-        "cwctype": "cpp",
+-        "array": "cpp",
+-        "atomic": "cpp",
+-        "strstream": "cpp",
+-        "*.tcc": "cpp",
+-        "bitset": "cpp",
+-        "chrono": "cpp",
+-        "codecvt": "cpp",
+-        "complex": "cpp",
+-        "condition_variable": "cpp",
+-        "cstdint": "cpp",
+-        "deque": "cpp",
+-        "list": "cpp",
+-        "unordered_map": "cpp",
+-        "unordered_set": "cpp",
+-        "vector": "cpp",
+-        "exception": "cpp",
+-        "algorithm": "cpp",
+-        "functional": "cpp",
+-        "iterator": "cpp",
+-        "map": "cpp",
+-        "memory": "cpp",
+-        "memory_resource": "cpp",
+-        "numeric": "cpp",
+-        "optional": "cpp",
+-        "random": "cpp",
+-        "ratio": "cpp",
+-        "set": "cpp",
+-        "string": "cpp",
+-        "string_view": "cpp",
+-        "system_error": "cpp",
+-        "tuple": "cpp",
+-        "type_traits": "cpp",
+-        "utility": "cpp",
+-        "fstream": "cpp",
+-        "future": "cpp",
+-        "initializer_list": "cpp",
+-        "iomanip": "cpp",
+-        "iostream": "cpp",
+-        "istream": "cpp",
+-        "limits": "cpp",
+-        "mutex": "cpp",
+-        "new": "cpp",
+-        "ostream": "cpp",
+-        "sstream": "cpp",
+-        "stdexcept": "cpp",
+-        "streambuf": "cpp",
+-        "thread": "cpp",
+-        "cfenv": "cpp",
+-        "cinttypes": "cpp",
+-        "typeindex": "cpp",
+-        "typeinfo": "cpp"
+-    }
+-}
+\ No newline at end of file
+diff --git a/Thirdparty/DBoW3/CMakeLists.txt b/Thirdparty/DBoW3/CMakeLists.txt
+index d4df25e..1617c22 100644
+--- a/Thirdparty/DBoW3/CMakeLists.txt
++++ b/Thirdparty/DBoW3/CMakeLists.txt
+@@ -28,7 +28,7 @@ set(SRCS_DBOW3
+ 
+ 
+ # find_package(OpenCV 4 REQUIRED)
+-find_package(OpenCV 3.4.13 REQUIRED)
++find_package(OpenCV REQUIRED)
+ if(NOT OpenCV_FOUND)
+    find_package(OpenCV 2.4.3 QUIET)
+    if(NOT OpenCV_FOUND)
+diff --git a/include/System.h b/include/System.h
+index 6184f3f..5566dc2 100644
+--- a/include/System.h
++++ b/include/System.h
+@@ -176,6 +176,8 @@ public:
+     // You can call this right after TrackMonocular (or stereo or RGBD)
+     int GetTrackingState();
+     std::vector<MapPoint*> GetTrackedMapPoints();
++    // Snapshot of all map points retained by the atlas for offline export.
++    std::vector<MapPoint*> GetAllMapPoints();
+     std::vector<cv::KeyPoint> GetTrackedKeyPointsUn();
+ 
+     // For debugging
+diff --git a/src/LocalMapping.cc b/src/LocalMapping.cc
+index 5c97e1c..e645626 100644
+--- a/src/LocalMapping.cc
++++ b/src/LocalMapping.cc
+@@ -18,6 +18,7 @@
+ 
+ 
+ #include "LocalMapping.h"
++#include "TrustGate.h"
+ #include "LoopClosing.h"
+ #include "ORBmatcher.h"
+ #include "Matchers/SPmatcher.h"
+@@ -688,6 +689,9 @@ void LocalMapping::CreateNewMapPoints()
+                                                                                      : pKF2 -> mvKeysRight[idx2 - pKF2 -> NLeft];
+             // mvuRight中存放着双目的深度值，如果不是双目，其值将为-1
+             // mvuRight中存放着极限校准后双目特征点在右目对应的像素横坐标，如果不是基线校准的双目或者没有找到匹配点，其值将为-1（或者rgbd）
++            // [TG] trust-gated triangulation: never create map points from untrusted observations
++            if(TG::mpMinTrust() > 0.f && (kp1.response < TG::mpMinTrust() || kp2.response < TG::mpMinTrust()))
++                continue;
+             const float kp2_ur = pKF2->mvuRight[idx2];
+             bool bStereo2 = (!pKF2->mpCamera2 && kp2_ur>=0);
+             // 查看点idx2是否为右目的点
+diff --git a/src/Optimizer.cc b/src/Optimizer.cc
+index 614a46a..0088930 100644
+--- a/src/Optimizer.cc
++++ b/src/Optimizer.cc
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "Optimizer.h"
++#include "TrustGate.h"
+ 
+ #include <complex>
+ 
+@@ -139,7 +140,7 @@ int Optimizer::PoseOptimization(Frame *pFrame)
+                         e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex *>(optimizer.vertex(0)));
+                         e->setMeasurement(obs);
+                         // 这个点的可信程度和特征点所在的图层有关，层数约高invSigma2越小，信息矩阵越小，表示误差越大，优化时考虑的比较少
+-                        const float invSigma2 = pFrame->mvInvLevelSigma2[kpUn.octave];
++                        const float invSigma2 = pFrame->mvInvLevelSigma2[kpUn.octave] * TG::w(kpUn.response);
+                         e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
+                         // 在这里使用了鲁棒核函数
+                         g2o::RobustKernelHuber *rk = new g2o::RobustKernelHuber;
+@@ -1999,7 +2000,7 @@ void Optimizer::LocalBundleAdjustment(KeyFrame *pKF, bool *pbStopFlag, Map *pMap
+                     e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex *>(optimizer.vertex(id)));
+                     e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex *>(optimizer.vertex(pKFi->mnId)));
+                     e->setMeasurement(obs);
+-                    const float &invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
++                    const float invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave] * TG::w(kpUn.response);
+                     e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
+ 
+                     g2o::RobustKernelHuber *rk = new g2o::RobustKernelHuber;
+diff --git a/src/System.cc b/src/System.cc
+index a9c95ac..8d22612 100644
+--- a/src/System.cc
++++ b/src/System.cc
+@@ -1399,6 +1399,11 @@ vector<MapPoint*> System::GetTrackedMapPoints()
+     return mTrackedMapPoints;
+ }
+ 
++vector<MapPoint*> System::GetAllMapPoints()
++{
++    return mpAtlas->GetAllMapPoints();
++}
++
+ vector<cv::KeyPoint> System::GetTrackedKeyPointsUn()
+ {
+     unique_lock<mutex> lock(mMutexState);
+diff --git a/src/Tracking.cc b/src/Tracking.cc
+index fbcd3d0..a1d3bb5 100644
+--- a/src/Tracking.cc
++++ b/src/Tracking.cc
+@@ -18,6 +18,7 @@
+ 
+ 
+ #include "Tracking.h"
++#include "TrustGate.h"
+ 
+ #include "FrameDrawer.h"
+ #include "Converter.h"
+@@ -3751,6 +3752,16 @@ bool Tracking::NeedNewKeyFrame()
+     if(mbOnlyTracking)
+         return false;
+ 
++    // [TG] visibility-aware keyframing: a frame dominated by the scattering medium may be
++    // tracked against the existing map, but must not anchor new map structure.
++    if(TG::kfMinTrusted() > 0.f)
++    {
++        int nTrusted = 0;
++        for(const cv::KeyPoint &k : mCurrentFrame.mvKeysUn) if(k.response >= TG::tau()) nTrusted++;
++        if(nTrusted < TG::kfMinTrusted())
++            return false;
++    }
++
+     // If Local Mapping is freezed by a Loop Closure do not insert keyframes
+     // Step 2：如果局部地图线程被闭环检测使用，则不插入关键帧
+     if(mpLocalMapper->isStopped() || mpLocalMapper->stopRequested()) {
