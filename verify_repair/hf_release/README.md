@@ -1,5 +1,5 @@
 ---
-license: mit
+license: gpl-3.0
 tags:
 - keypoint-detection
 - local-features
