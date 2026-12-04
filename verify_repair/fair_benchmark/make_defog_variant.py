@@ -17,8 +17,9 @@ import torch
 sys.path.insert(0, "/scratch/hanvitha/SLAM_Benchmark/scatterfeat")
 from common import INPUTS, SeqInput  # noqa: E402
 from train_defog import DefogNet  # noqa: E402
+RUNS_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "scatterfeat", "runs")  # FogFeat checkpoints: verify_repair/scatterfeat/runs/<name>/last.pt
 
-RUNS = Path("/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs")
+RUNS = Path(RUNS_DIR)
 
 
 def model_for(seqid):

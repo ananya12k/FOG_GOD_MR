@@ -26,9 +26,10 @@ from eval_pairs import pose, epi_dist, auc, angle, make_pairs  # noqa: E402
 from model import ScatterPoint  # noqa: E402
 from lightglue import LightGlue  # noqa: E402
 from lightglue.superpoint import SuperPoint  # noqa: E402
+RUNS_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "runs")  # FogFeat checkpoints: verify_repair/scatterfeat/runs/<name>/last.pt
 
 ONNX = "/scratch/hanvitha/SLAM_Benchmark/Rover-SLAM/onnxmodel/superpoint.onnx"
-ROOT = "/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs/"
+ROOT = RUNS_DIR + "/"
 
 
 def pose_err(Rm, t, T):

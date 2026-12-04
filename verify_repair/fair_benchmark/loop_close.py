@@ -32,6 +32,7 @@ from common import RESULTS, SeqInput, read_tum
 
 sys.path.insert(0, "/scratch/hanvitha/SLAM_Benchmark/scatterfeat")
 from lightglue import ALIKED, LightGlue  # noqa: E402
+RUNS_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "scatterfeat", "runs")  # FogFeat checkpoints: verify_repair/scatterfeat/runs/<name>/last.pt
 
 MIN_GAP, STRIDE, KN = 30, 3, 10
 SIG_W, SIG_S = np.radians(0.5), 0.05        # drift smoothness per knot step
@@ -51,7 +52,7 @@ def find_loops(seq, dev="cuda"):
     if cache_p.exists():
         z = np.load(cache_p); return list(zip(z["a"], z["b"], z["R"], z["t"]))
     ex = ALIKED(max_num_keypoints=2048, detection_threshold=0.0).to(dev).eval()
-    ex.load_state_dict(torch.load(f"/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs/{featw(seq.name if hasattr(seq, 'name') else seq.root.name)}/last.pt", map_location=dev))
+    ex.load_state_dict(torch.load(f"{RUNS_DIR}/{featw(seq.name if hasattr(seq, 'name') else seq.root.name)}/last.pt", map_location=dev))
     lg = LightGlue(features="aliked").to(dev).eval()
     c = seq.calib; K = np.array([[c["fx"], 0, c["cx"]], [0, c["fy"], c["cy"]], [0, 0, 1]])
     N = len(seq.images); idx = list(range(0, N, STRIDE))

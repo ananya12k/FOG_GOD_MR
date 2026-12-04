@@ -12,9 +12,30 @@
    Sim(3) break. FogFeat is a keypoint detector distilled from clear views, trained only on SubT-MRS frames with
    synthetic volumetric smoke, that keeps verified correspondences inside smoke. Tested on real smoke
    (SubT-MRS SmokeRoom). Details, setup and the report: [`verify_repair/README.md`](verify_repair/README.md).
-   The FogFeat checkpoint is on Hugging Face at
-   [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat)
-   (download with `python verify_repair/scripts/download_fogfeat.py`).
+   The FogFeat checkpoint is on Hugging Face; see [FogFeat checkpoint](#fogfeat-checkpoint) below.
+
+## FogFeat checkpoint
+
+The trained FogFeat weights are not stored in git; they are on Hugging Face.
+
+| | |
+|---|---|
+| Hugging Face repo | [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat) |
+| Files | `last.pt` (2.7 MB, PyTorch `state_dict` of the FogFeat/ALIKED network), `args.json` (training arguments), `train_log.txt` |
+| Direct link | https://huggingface.co/Hanvitha-51/fogfeat/resolve/main/last.pt |
+| Where the code expects it | **`verify_repair/scatterfeat/runs/fs_vhs_s0/last.pt`** |
+| Model name in commands | `fs_vhs_s0` (e.g. `./fs_seq.sh SmokeRoom_s2 fs_vhs_s0`, `tri_matches.py --featw=fs_vhs_s0`) |
+
+Download it (either way puts it in the path above):
+
+```bash
+python verify_repair/scripts/download_fogfeat.py
+# or, without Python:
+mkdir -p verify_repair/scatterfeat/runs/fs_vhs_s0
+wget -O verify_repair/scatterfeat/runs/fs_vhs_s0/last.pt https://huggingface.co/Hanvitha-51/fogfeat/resolve/main/last.pt
+```
+
+`verify_repair/scatterfeat/runs/` is in `.gitignore`, so the checkpoint is never committed by accident.
 
 ## Repository layout
 
@@ -134,7 +155,7 @@ See [`verify_repair/README.md`](verify_repair/README.md) for setup (baseline com
 checkpoint). In short:
 
 ```bash
-python verify_repair/scripts/download_fogfeat.py          # FogFeat checkpoint from Hugging Face
+python verify_repair/scripts/download_fogfeat.py          # -> verify_repair/scatterfeat/runs/fs_vhs_s0/last.pt
 cd verify_repair/fair_benchmark
 python droid_runner.py --seq SmokeRoom_s2 --out results/SmokeRoom_s2/droid/run_01
 ./fs_seq.sh SmokeRoom_s2 fs_vhs_s0                          # FogFeat caches + verify-and-repair

@@ -13,6 +13,7 @@ sys.path.insert(0, "/scratch/hanvitha/SLAM_Benchmark/fair_benchmark")
 from common import SeqInput  # noqa: E402
 from evaluate import visibility_classes  # noqa: E402
 from model import ScatterPoint  # noqa: E402
+RUNS_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "runs")  # FogFeat checkpoints: verify_repair/scatterfeat/runs/<name>/last.pt
 
 ONNX = "/scratch/hanvitha/SLAM_Benchmark/Rover-SLAM/onnxmodel/superpoint.onnx"
 VOC = "vocab_tmp/"
@@ -71,7 +72,7 @@ def score(a, b):
 def main():
     sp = ScatterPoint(ONNX, use_stem=False, use_film=False, use_rel=False).cuda().eval()
     ours = ScatterPoint(ONNX, use_stem=False, use_film=False, use_rel=True, use_sin=True).cuda().eval()
-    ours.load_state_dict(torch.load("/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs/scatterpoint_v5/last.pt"))
+    ours.load_state_dict(torch.load(f"{RUNS_DIR}/scatterpoint_v5/last.pt"))
     seq = SeqInput.load("SmokeRoomA_s2")
     gt = seq.gt()
     cls = visibility_classes(seq.labels(), seq.meta["fps"])

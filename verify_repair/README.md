@@ -28,12 +28,16 @@ FogFeat is trained **only on SubT-MRS** clean frames with synthetic volumetric s
 2. Download the DROID-SLAM weights (`droid.pth`) as described upstream.
 3. Download SubT-MRS (SmokeRoom for testing; Long_Corridor, Multi_Floor, BlockLiDAR, BlockVisual,
    FlashLight, OutdoorNight, Endofworld for FogFeat training).
-4. FogFeat checkpoint (hosted at [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat)): `python scripts/download_fogfeat.py`.
+4. FogFeat checkpoint, hosted at [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat).
+   Run `python scripts/download_fogfeat.py`; it saves `last.pt` and `args.json` to
+   **`scatterfeat/runs/fs_vhs_s0/`** (inside `verify_repair/`), which is where `tri_matches.py`,
+   `loop_close.py` and `fs_seq.sh` load it from. Manual alternative:
+   `wget -O scatterfeat/runs/fs_vhs_s0/last.pt https://huggingface.co/Hanvitha-51/fogfeat/resolve/main/last.pt`.
 5. Python environments: DROID-SLAM's own environment for the tracker; a second environment with
    PyTorch, OpenCV, LightGlue and `huggingface_hub` for the feature / repair modules.
 
-Paths are currently absolute (`/scratch/hanvitha/SLAM_Benchmark/...`) in several scripts; set them
-to your checkout location before running.
+Checkpoint paths are relative to this folder. Other data and environment paths are still absolute
+(`/scratch/hanvitha/SLAM_Benchmark/...`) in several scripts; set them to your checkout location before running.
 
 ## Running
 ```bash

@@ -17,6 +17,7 @@ from common import SeqInput  # noqa: E402
 from lightglue import LightGlue  # noqa: E402
 from lightglue.superpoint import SuperPoint  # noqa: E402
 from model import load_superpoint_from_onnx  # noqa: E402
+RUNS_DIR = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "scatterfeat", "runs")  # FogFeat checkpoints: verify_repair/scatterfeat/runs/<name>/last.pt
 
 DMAX = 4
 
@@ -62,9 +63,9 @@ def main(seqid):
         lg = LightGlue(features=DET).to(dev).eval()
     if GLUE:   # FogGlue: same architecture, fine-tuned weights; no adaptive depth/width (trained without them)
         lg = LightGlue(features="superpoint" if DET == "sp" else DET, depth_confidence=-1, width_confidence=-1, filter_threshold=FTH or 0.1).to(dev).eval()
-        lg.load_state_dict(torch.load(f"/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs/{GLUE}/last.pt", map_location=dev))
+        lg.load_state_dict(torch.load(f"{RUNS_DIR}/{GLUE}/last.pt", map_location=dev))
     if FEATW:  # FogFeat: fine-tuned extractor weights, pretrained matcher unchanged
-        sp.load_state_dict(torch.load(f"/scratch/hanvitha/SLAM_Benchmark/scatterfeat/runs/{FEATW}/last.pt", map_location=dev))
+        sp.load_state_dict(torch.load(f"{RUNS_DIR}/{FEATW}/last.pt", map_location=dev))
         sp.eval()
     c = seq.calib
     K = np.array([[c["fx"], 0, c["cx"]], [0, c["fy"], c["cy"]], [0, 0, 1]])
