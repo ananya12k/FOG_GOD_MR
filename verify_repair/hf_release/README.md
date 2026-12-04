@@ -11,6 +11,8 @@ library_name: pytorch
 
 # FogFeat (fs_vhs_s0)
 
+Code: https://github.com/ananya12k/FOG_GOD_MR (folder `verify_repair/`).
+
 FogFeat is an ALIKED keypoint detector/descriptor distilled from clear views so that it keeps
 firing on scene structure in smoke and fog. Its descriptors stay in the pretrained ALIKED space,
 so the pretrained LightGlue (ALIKED) matcher is used unchanged.

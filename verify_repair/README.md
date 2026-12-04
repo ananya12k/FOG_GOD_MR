@@ -28,7 +28,7 @@ FogFeat is trained **only on SubT-MRS** clean frames with synthetic volumetric s
 2. Download the DROID-SLAM weights (`droid.pth`) as described upstream.
 3. Download SubT-MRS (SmokeRoom for testing; Long_Corridor, Multi_Floor, BlockLiDAR, BlockVisual,
    FlashLight, OutdoorNight, Endofworld for FogFeat training).
-4. FogFeat checkpoint: `python scripts/download_fogfeat.py --repo <HF_USER>/fogfeat`.
+4. FogFeat checkpoint (hosted at [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat)): `python scripts/download_fogfeat.py`.
 5. Python environments: DROID-SLAM's own environment for the tracker; a second environment with
    PyTorch, OpenCV, LightGlue and `huggingface_hub` for the feature / repair modules.
 

@@ -11,7 +11,8 @@ against independent two-view geometry and repaired only where the evidence rejec
 inside dense smoke is handled as one Sim(3) break. FogFeat is a keypoint detector distilled from clear views,
 trained only on SubT-MRS frames with synthetic volumetric smoke. Code, report and setup instructions:
 [`verify_repair/README.md`](verify_repair/README.md). The FogFeat checkpoint is hosted on Hugging Face
-(see `verify_repair/hf_release/`).
+at [huggingface.co/Hanvitha-51/fogfeat](https://huggingface.co/Hanvitha-51/fogfeat)
+(download with `python verify_repair/scripts/download_fogfeat.py`).
 
 ## Repository layout
 
