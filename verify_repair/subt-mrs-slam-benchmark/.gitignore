@@ -1,0 +1,15 @@
+# Large and generated files
+data/
+results/
+Benchmark_Visualizations/
+DROID_Map_Visualizations/
+Qualitative_Visualizations/
+third_party/
+*.pth
+*.pt
+*.npz
+*.zip
+__pycache__/
+*.py[cod]
+.venv/
+build/

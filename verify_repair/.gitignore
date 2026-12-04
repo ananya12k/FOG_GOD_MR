@@ -1,0 +1,16 @@
+# generated data, results, caches and weights (checkpoint is on Hugging Face)
+fair_benchmark/inputs/
+fair_benchmark/results*/
+fair_benchmark/logs/
+fair_benchmark/maps/
+fair_benchmark/.locks/
+scatterfeat/data/
+scatterfeat/runs/
+scatterfeat/eval/
+scatterfeat/exports/
+scatterfeat/logs/
+scatterfeat/vocab/
+*.npz
+*.npy
+*.onnx
+*.zip

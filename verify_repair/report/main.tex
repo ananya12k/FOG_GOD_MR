@@ -1,0 +1,325 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.6in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\captionsetup{font=small,skip=4pt}
+\usepackage[section]{placeins}
+\usepackage{enumitem}
+\setlist{leftmargin=1.4em,topsep=2pt}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\title{\textbf{Verify-and-Repair: Monocular SLAM through Smoke and Fog}\\[2pt]\large with Fog-Distilled Keypoints and an Information-Gap Model}
+\author{}
+\date{Technical report}
+
+\begin{document}
+\maketitle
+
+\begin{center}\fcolorbox{orange}{yellow!8}{\parbox{0.95\linewidth}{\small DRAFT: the FogFeat model trained only on SubT-MRS (volumetric synthetic smoke) is being evaluated; entries marked 'pending' are filled in from those runs. Figures 5-6 and Table 3 already use this model.}}\end{center}
+\begin{abstract}
+Monocular SLAM in smoke and fog is usually treated as a robustness problem: make the tracker see better. We measured how a strong learned system, DROID-SLAM, actually fails in real smoke (SubT-MRS SmokeRoom), and found that it rarely drifts. Almost every frame-to-frame step is accurate to a fraction of a degree; the damage comes from a few sudden failures that the system never reports: a step pointing the wrong way, a jump in scale, and, in dense smoke, a silent break of metric scale across the interval where nothing can be seen. We therefore built a verify-and-repair SLAM pipeline. Independent two-view geometry from the same video checks every step; a step is replaced, or a scale break inserted, only when the evidence is strong and survives a held-out check. The smoke interval is detected from geometry and modelled as one unknown similarity transform. To make the evidence hold up in fog we train FogFeat, a keypoint detector distilled from clear views, using only clean SubT-MRS frames and a volumetric synthetic smoke model. On real smoke our system reaches success-AUC pending where DROID-SLAM, ORB-SLAM3 and Rover-SLAM reach 0.002, 0.516 and 0.375. Without any revisit the scale across the smoke is still partly recovered, and inside real smoke FogFeat keeps verified correspondences on 77-86\% of frames where pretrained SuperPoint keeps 0\%.
+
+\end{abstract}
+
+\section*{1. Introduction}
+\addcontentsline{toc}{section}{1. Introduction}
+Visual SLAM is attractive for robots that enter buildings, tunnels or disaster sites, yet these are exactly the places where smoke, dust and fog appear. Scattering lowers contrast with distance, washes out texture and, when it is dense enough, removes all usable structure from the image for seconds at a time. Feature-based systems such as ORB-SLAM3 lose tracking. Learned dense systems such as DROID-SLAM keep tracking, which looks better, but our measurements show that they keep integrating motion they cannot observe.
+
+The starting point of this work is a careful look at those failures under a fair protocol: every method receives the same raw frames, runs three times, and failed runs count. On the real smoke recording, DROID-SLAM tracks the corridor before the smoke and the corridor after it with errors near 0.13 m, yet the trajectory after the smoke comes out about 8.5 times too large. The failure raises no flag (Fig. 3).
+
+Because the failures are sparse and sudden, smoothing them away with a pose graph is the wrong tool. We instead verify each step against geometry computed independently from the images and repair only the steps that the evidence rejects. This puts the burden on the evidence, and in fog the evidence is weak: we show that fog damages mainly where a keypoint detector fires, not how its matches are found. That observation leads to FogFeat, a detector trained to fire in fog where a frozen teacher fires on the clear image.
+
+\noindent\textbf{Contributions.}
+
+\begin{itemize}\setlength\itemsep{1pt}
+  \item A failure analysis of learned monocular SLAM in real smoke showing rare, repeatable and silent failures (wrong steps, scale breaks, a scale break across an information gap) rather than drift.
+  \item A verify-and-repair formulation: piecewise-constant scale with sparse breaks and sparse step failures, decided from SLAM-independent two-view and three-view evidence and checked on held-out evidence. It needs no loop closure.
+  \item An information-gap model for dense smoke: the unobserved interval is found from geometry, the break across it is a single Sim(3) chosen by a BIC test, and, when no place is revisited, the scale is carried through the interval by fog-robust evidence.
+  \item FogFeat, privileged clear-view distillation of a keypoint detector, trained only on clean SubT-MRS frames rendered through a volumetric, heterogeneous smoke model with on-board illumination. Inside real smoke it keeps verified correspondences on 77-86\% of frames, against 0\% for pretrained SuperPoint.
+\end{itemize}
+
+\section*{2. Related Work}
+\addcontentsline{toc}{section}{2. Related Work}
+Monocular SLAM. Feature-based systems (ORB-SLAM3, Campos et al. 2021) track sparse corners and close loops with bag-of-words place recognition; direct methods (DSO, Engel et al. 2018) use photometric error; DROID-SLAM (Teed and Deng 2021) and DPV-SLAM (Lipson et al. 2024) learn dense or patch correspondence with differentiable bundle adjustment. Rover-SLAM replaces ORB features with learned SuperPoint/LightGlue features inside an ORB-SLAM3-style system. Scale drift in monocular SLAM is classically corrected by Sim(3) loop closure (Strasdat et al. 2010). Our repair operates without loops, and our gap model differs from loop closure in placing the whole correction at one detected interval instead of spreading it.
+
+Degraded visibility. Work on SLAM in smoke and fog mostly changes the sensor (thermal, radar, LiDAR) or restores the image (dark-channel dehazing, He et al. 2009, and learned dehazing networks). We keep a single RGB camera and leave the image as it is. SubT-MRS (Zhao et al. 2024) provides real smoke with ground truth.
+
+Local features and distillation. SuperPoint (DeTone et al. 2018), DISK (Tyszkiewicz et al. 2020) and ALIKED (Zhao et al. 2023) detect and describe keypoints; SuperGlue (Sarlin et al. 2020) and LightGlue (Lindenberger et al. 2023) match them. Learning with privileged information (Vapnik and Vashist 2009) and teacher-student distillation use information available only during training. FogFeat applies this idea to the detector: the privileged input is the clear image of the same pixels.
+
+
+\section*{3. Datasets and Protocol}
+\addcontentsline{toc}{section}{3. Datasets and Protocol}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1.00\linewidth,height=3.00in,keepaspectratio]{figures/f_data.png}
+\caption*{\textbf{Figure 1.} Data. Top: SubT-MRS SmokeRoom, real smoke (test only). Bottom: a clean SubT-MRS training frame and the same frame with our synthetic heterogeneous scattering at three densities (training only).}
+\end{figure}
+SubT-MRS SmokeRoom (real smoke, test only). A mobile-robot recording of 280 s that drives along a corridor, enters a room filled with smoke, turns and returns along the same corridor. We use it at two frame rates (s1: 6,885 frames at 24.5 fps; s2: 3,443 frames at 12.3 fps) and as a held-out fold A (the first 180 s of s2, which ends shortly after the smoke). These are three views of one recording, not three independent scenes, and we report them as such. Four further sequences (SmokeRoom-Fog light, medium, dense and a fog bank) add synthetic fog to the smoke-free first 107 s; they test contrast loss, not information collapse.
+
+
+Training data. FogFeat is trained only on SubT-MRS data; no other dataset is used for training at any stage. We take 7,128 clean, smoke-free frames from seven SubT-MRS sequences that are not used for testing (Long\_Corridor, Multi\_Floor, BlockLiDAR, BlockVisual, FlashLight, OutdoorNight, Endofworld) and render synthetic smoke into them with the volumetric model of Section 5.4. Each training pair is a clean frame and its smoky version, so the pairs are pixel-aligned by construction. SmokeRoom, the test recording, is never used for training. The pretrained teacher and the depth network used by the smoke renderer are frozen off-the-shelf models.
+
+Protocol. Baselines run unmodified on the raw frames; no preprocessing is applied before any tracker. Each method runs three times per sequence and failed runs score zero. The metric is success-AUC: the area under the curve of the fraction of frames within an error threshold of the ground truth, after a Sim(3) alignment (least squares, and a robust variant). Paired comparisons use the Wilcoxon signed-rank test over sequence-runs. Ground truth is used only for evaluation and for the diagnostic experiments marked as such.
+
+
+\section*{4. How Learned SLAM Fails in Smoke and Fog}
+\addcontentsline{toc}{section}{4. How Learned SLAM Fails in Smoke and Fog}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.6\linewidth,height=2.00in,keepaspectratio]{figures/f_failure.png}
+\caption*{\textbf{Figure 3.} Real smoke: ratio of DROID-SLAM path length to true path length over a sliding window. It is constant before the smoke and jumps by about 8.5 inside the unobserved interval (shaded), then stays wrong. No tracking loss is reported.}
+\end{figure}
+Three failure types account for the errors. A wrong step: one or a few frame-to-frame motions point in the wrong direction, which bends everything after them. A scale break: from some frame on, every step is too long or too short by a constant factor. A gap break: in dense smoke no structure is visible, the tracker keeps integrating, and when vision returns the remaining trajectory sits at the wrong scale and pose. Outside the smoke DROID-SLAM's steps are accurate, so the errors are local and the repair can be local too.
+
+
+\section*{5. Method}
+\addcontentsline{toc}{section}{5. Method}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/f_overview.png}
+\caption*{\textbf{Figure 2.} System overview. Grey: the frozen dense tracker. Orange: our modules, which use only the input video. Yellow: FogFeat is trained offline; at test time it is a drop-in keypoint extractor.}
+\end{figure}
+The system takes a monocular video and produces a trajectory with a per-frame status. A frozen dense tracker (the pretrained DROID-SLAM network) proposes a chain of relative poses. Our modules check that chain against evidence computed independently from the same frames and change it only where the evidence says it is wrong. Nothing outside the input video is used at test time.
+
+
+\subsection*{5.1 Verified evidence}
+For every frame t we match t+1 to t+4 with LightGlue, using FogFeat keypoints together with pretrained SuperPoint. Each pair gets an essential matrix (RANSAC, 1 px) with a cheirality test, and GRIC chooses between an essential matrix and a homography. A verified pair gives a relative rotation and a translation direction, but no length. For a frame triplet i \textless{} k \textless{} m, points seen in all three frames are triangulated from the two pairs, and the ratio of their depths gives the baseline ratio |B\_km| / |B\_ik|. These ratios observe the change of scale along the chain without using the tracker.
+
+
+\subsection*{5.2 Verify-and-repair}
+We model the trajectory as a chain of steps in which each step is either consistent or failed, and the log-scale is piecewise constant with sparse breaks. Scale breaks are found by greedy change-point selection on the log step-length field against all ratio observations under a Cauchy loss, and a break is kept only if it survives a leave-one-frame-out jackknife, so that no single corrupted frame can create it. A step is replaced by its verified direction when evidence from longer pairs that cross the step prefers it, or when an unsupervised per-sequence mixture (half-normal agreement versus uniform failure on the tracker-versus-evidence angle) marks it as failed, the verified model is self-consistent across three views, and no crossing evidence objects. Every accepted change is then re-checked on held-out evidence from a third detector (DISK) that took no part in the decision, and reverted if that evidence disagrees.
+
+
+\subsection*{5.3 Information gap: detection and re-anchoring}
+The unobserved interval V is the longest run of frames whose geometry to frame k+3 cannot be verified (fewer than 30 inliers), with runs closer than 2 s merged. The result hardly changes between 20, 30 and 50 inliers. Outside V the tracker is trusted; across V the two segments are related by an unknown S = (s, R, t) in Sim(3). If frames after V see places seen before V, each verified cross-gap pair gives a relative rotation and a translation direction, and S minimises their robust residuals:
+
+\[ S^* = \arg\min_{S}\ \sum_{(j,i)} \rho\left( \| \log(\hat R_{ji}^{\top} R_{ji}(S)) \|^2 + \| \hat t_{ji} \times t_{ji}(S) \|^2 \right) \]
+A BIC test compares S with the identity and keeps the original trajectory unless the break is strongly supported. Spreading the same correction over the interval, as pose-graph loop closure would, lowered robust success-AUC from 0.79 to 0.57.
+
+
+\subsection*{5.4 FogFeat: clear-view distillation of the detector}
+From training-free to trained. Sections 5.1-5.3 use pretrained SuperPoint and ALIKED matched by LightGlue. In clear frames this evidence is plentiful, but inside dense smoke it collapses: SuperPoint with LightGlue verifies 0\% of the smoke frames on SmokeRoom s2 and ALIKED 18-21\% (Table 3). The detectors respond to the smoke's own texture and to sensor noise, and LightGlue cannot match points that were never detected on the scene. The training-free system therefore has to treat the whole smoke interval as blind and can constrain it only with a motion prior between the anchored ends. The trained version keeps the pipeline and the matcher and replaces one detector with FogFeat, a detector taught to fire where it would fire on the clear scene.
+
+Fog changes the image but not the scene. Under the scattering model I = J t + A (1 - t), the ideal keypoints of a foggy frame I are those of the clear radiance J at the same pixels. Given pixel-aligned pairs (I, J), a student ALIKED f\_theta sees I and learns to reproduce a frozen pretrained teacher f\_0 on J:
+
+\[ \mathcal{L} = \sum_{c} \mathrm{CE}\!\left(\mathrm{softmax}_{8\times8}\, S_\theta(I),\ K_0(J)\right) + \lambda_s \| w \odot (S_\theta(I) - S_0(J)) \|^2 + \lambda_d \sum_p \left[1 - \langle d_\theta, d_0 \rangle\right] + \mathcal{L}_{\mathrm{NCE}} \]
+The first term asks the student to fire, in every 8x8 cell, where the teacher fires on the clear image. The second matches the score map with weight w = 1 + 20 S\_0(J). The descriptor terms keep the student in the teacher's descriptor space (cosine plus InfoNCE, tau = 0.05), so the pretrained LightGlue matcher is used unchanged. With probability 0.15 the student sees J, which keeps it good on clear frames.
+
+Volumetric synthetic smoke. A single-layer haze model paints the medium onto the image plane, so near and far smoke cannot occlude each other. We instead render the medium along each camera ray. Relative depth from Depth-Anything-V2-Small is mapped to a random metric range (4-25 m) and the ray is cut into K = 8 slabs with geometric spacing. Slab k has its own extinction field beta\_k(x) = beta\_0 g(y) exp(h n\_k(x) - h\textasciicircum{}2/2): beta\_0 is log-uniform in [0.02, 0.6] per metre, h in [0.2, 1.0] sets the heterogeneity, n\_k is an independent multi-octave low-frequency field that forms plumes, and g(y) makes the smoke denser towards the ceiling. The image follows emission-absorption volume rendering,
+
+\[ I(x) = J(x)\,T_K(x) + \sum_{k=1}^{K} T_{k-1}(x)\,\left(1 - e^{-\beta_k(x)\,\Delta z_k(x)}\right) L_k(x) \]
+where T\_k is the transmittance from the camera to the end of slab k and Delta z\_k the length of the ray inside the slab. The in-scattered light L\_k is an ambient airlight with slow spatial variation plus the backscatter of a light carried by the robot: a beam around the optical axis whose irradiance falls off with the square of the distance, which produces the bright veil typical of smoke filmed with on-board lights. We then add forward-scatter glow, Poisson-Gaussian sensor noise before gain and an auto-exposure stretch. Fig. 1 shows the medium alone and these effects separately. Appendix A compares this generator with a screen-space heterogeneous haze model.
+
+
+\subsection*{5.5 No revisit: carrying scale through the smoke}
+When no place is seen twice, the Sim(3) of Section 5.3 cannot be observed from cross-gap matches. The interval V, however, is defined by what the pretrained detector can verify, and FogFeat still verifies most of it (Section 6.3), so the scale can be propagated through V instead of being re-observed after it.
+
+Scale transfer. We fit a log-scale field over V (plus 5 s either side) to FogFeat's triplet ratios, with a robust data term and a smoothness term that allows jumps, and rescale the steps by it. The ratios are split into two halves, and the correction is kept only if both agree within 1.5x and the change exceeds 1.3x.
+
+Ground-plane cue and fusion. Chained ratios are conservative over long intervals. On a ground robot the camera height is constant, so the ratio of camera heights above the floor, measured in tracker units just before and after V, gives the scale change directly. The floor is found by RANSAC on triangulated SuperPoint points in clear frames. The two cues are fused by inverse variance, with the chained cue's variance growing with the number of steps it chains, and the result is applied only if no confident cue disagrees in sign.
+
+
+\subsection*{5.6 Inside the smoke: evidence-weighted bridging}
+The ground-truth diagnostic in Table B2 shows that the tracker's own motion inside V is not usable (rotation error 3.5-5.5 degrees per three frames, against 0.05 outside), while FogFeat's verified pairs inside V are (Section 6.3). For every consecutive pair inside V we therefore estimate an essential matrix from FogFeat matches and keep it if it has at least 30 RANSAC inliers. A kept pair gives the step's rotation and direction of travel; the step length is the mean step implied by the anchored ends, rescaled by the transferred scale. A pair without evidence gets no rotation and the mean step. Chaining these steps from the entry pose leaves a residual against the fixed exit pose; the rotation residual is distributed along the SO(3) geodesic and the position residual in proportion to progress through V. With no evidence the result reduces to a constant-velocity motion prior between the two anchored poses; with evidence it follows the observed motion. Every pose keeps a flag that says whether its step was observed or inferred.
+
+
+\section*{6. Experiments}
+\addcontentsline{toc}{section}{6. Experiments}
+
+\subsection*{6.1 Real smoke}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table 1.} SubT-MRS, success-AUC (least-squares / robust alignment), mean of three runs. The first three rows are real smoke; the last four add synthetic fog to the smoke-free part.}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.240\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.150\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.150\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.150\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.155\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.155\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{sequence} & \textbf{DROID-SLAM} & \textbf{ORB-SLAM3} & \textbf{Rover-SLAM} & \textbf{ours (training-free)} & \textbf{ours (FogFeat)} \\
+\midrule
+SmokeRoom s1 (24.5 fps) & 0.001 / 0.001 & 0.533 / 0.532 & 0.085 / 0.509 & 0.692 / 0.797 & pending / pending \\
+SmokeRoom s2 (12.3 fps) & 0.002 / 0.002 & 0.516 / 0.517 & 0.375 / 0.625 & 0.763 / 0.792 & pending / pending \\
+SmokeRoom fold A & 0.627 / 0.898 & 0.797 / 0.803 & 0.820 / 0.820 & 0.882 / 0.906 & pending / pending \\
+SmokeRoom-Fog light & 0.984 / 0.984 & 0.960 / 0.960 & 0.955 / 0.955 & 0.984 / 0.984 & pending / pending \\
+SmokeRoom-Fog medium & 0.984 / 0.984 & 0.938 / 0.938 & 0.955 / 0.955 & 0.984 / 0.984 & pending / pending \\
+SmokeRoom-Fog dense & 0.984 / 0.984 & 0.000 / 0.000 & 0.955 / 0.955 & 0.984 / 0.984 & pending / pending \\
+SmokeRoom-Fog bank & 0.984 / 0.984 & 0.685 / 0.685 & 0.835 / 0.835 & 0.984 / 0.984 & pending / pending \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth,height=1.55in,keepaspectratio]{figures/f_subt.png}
+\caption*{\textbf{Figure 4.} Real smoke, success-AUC per method (mean of three runs).}
+\end{figure}
+On the real smoke recording (Table 1, Fig. 4) DROID-SLAM's scale break makes the whole trajectory unusable (success-AUC 0.002 on s2). ORB-SLAM3 loses tracking at the smoke, starts new maps and never merges them; Rover-SLAM relocalises into its map but with large error. Our system detects the interval in every run, re-anchors the trajectory after it, and reaches pending on s2 and pending on s1. On the synthetic SmokeRoom-Fog sequences DROID-SLAM is already accurate and our output is identical to it, which is the intended behaviour of the BIC test.
+
+
+
+
+\subsection*{6.2 Gains without loop closure}
+SmokeRoom drives back along the corridor it came from, so the full system can re-anchor on places seen before the smoke. To show that the gains do not depend on this, Table 2 switches cross-gap matching off and measures what remains without any revisit. This is the hard case, because the scale breaks inside the interval where nothing is seen.
+
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table 2.} Gains without loop closure (success-AUC, mean of three runs). Every row except the last uses no revisit of any place; the last row uses revisits and is shown only as an upper reference.}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.46\linewidth-2\tabcolsep\relax}*{3}{>{\raggedright\arraybackslash}p{\dimexpr0.18\linewidth-2\tabcolsep\relax}}@{}}
+\toprule
+\textbf{system (no revisit used)} & \textbf{SubT s1} & \textbf{SubT s2} & \textbf{SubT fold A} \\
+\midrule
+DROID-SLAM & 0.001 & 0.002 & 0.627 \\
+ours, verify-and-repair only (no gap module) & pending & pending & pending \\
++ scale transfer through the smoke (5.5) & pending & pending & pending \\
++ ground-plane / FogFeat scale fusion (5.5) & pending & pending & pending \\
+reference: full system with revisit (5.3) & pending & pending & pending \\
+\bottomrule
+\end{tabular}
+\end{table}
+Without revisits, the scale transfer pending relative to the repair alone, but it underestimates the true change of about 8.5x because chained short-span ratios are conservative. The ground-plane cue errs the other way (10-14x on SmokeRoom s2, against 6-8.5x from the revisit-based Sim(3)); the fused estimate lies between the two and corrects part of the break. Fold A ends inside the smoke, so only the chained cue applies there. The no-revisit case on real smoke is improved but not solved; the remaining gap to the revisit reference is the error of the scale estimate.
+
+
+\subsection*{6.3 More correct correspondences inside smoke}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\linewidth,height=1.20in,keepaspectratio]{figures/f_smoke_inliers.png}
+\caption*{\textbf{Figure 5.} Verified inliers between frame k and k+3 around the smoke on SmokeRoom s2 (9-frame moving average, log scale). Shaded: the interval that is blind for pretrained SuperPoint.}
+\end{figure}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table 3.} Verified two-view geometry (frame k vs k+3) on SmokeRoom, in the clear frames on either side of the smoke and inside the real-smoke interval: share of frame pairs with at least 30 RANSAC inliers, and median inliers (clear columns: s2).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.25\linewidth-2\tabcolsep\relax}*{5}{>{\raggedright\arraybackslash}p{\dimexpr0.15\linewidth-2\tabcolsep\relax}}@{}}
+\toprule
+\textbf{detector (+ LightGlue)} & \textbf{clear $\geq$ 30} & \textbf{clear median} & \textbf{smoke s2 $\geq$ 30} & \textbf{smoke s2 median} & \textbf{smoke s1 $\geq$ 30} \\
+\midrule
+SuperPoint (pretrained) & 93\% & 117 & 0\% & 0 & 0\% \\
+ALIKED (pretrained) & 97\% & 610 & 18\% & 0 & 21\% \\
+FogFeat (ours) & 97\% & 680 & 77\% & 78 & 86\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1.00\linewidth,height=2.90in,keepaspectratio]{figures/f_match_examples.png}
+\caption*{\textbf{Figure 6.} Three matching examples on smoke-filled frame pairs (k, k+3) of SmokeRoom s2. Left: raw input and the rotation error of DROID-SLAM's own step over the pair. Middle: pretrained SuperPoint with LightGlue. Right: FogFeat with LightGlue. Only geometrically verified matches are drawn (at most 70); errors are against ground truth. In each case DROID-SLAM's step is off by 4-26 degrees, SuperPoint finds a few matches with a larger error, and FogFeat finds many more on the same structure (walls, edges, a ladder, a doorway) with the smallest error. Match panels are contrast-enhanced for display only. The pairs were selected to illustrate this; Table 3 gives the statistics over all frames, and in clear frames all three are accurate.}
+\end{figure}
+Inside the smoke, pretrained SuperPoint with LightGlue verifies 0\% of frame pairs and FogFeat 77-86\% (Table 3, Fig. 6), although FogFeat never saw SmokeRoom. Against ground truth these in-smoke rotations have a median error of 2.1-3.1 degrees over three frames, against 3.5-5.5 degrees for DROID-SLAM's own motion there, so the matches are on the scene, not on the smoke. Table 3 also checks that this does not cost clear-scene quality: the first two columns report the clear frames next to the smoke.
+
+These rotations are what the evidence-weighted bridge of Section 5.6 uses. On SmokeRoom s2 it changes the in-smoke positions pending (Table B2 compares the alternatives). Alternatives that ignore what the camera observed are worse or no better. By region (Table B1), almost every clear frame is within 1 m; the remaining error sits inside the smoke.
+
+
+\subsection*{6.4 Qualitative results}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{figures/f_maps.png}
+\caption*{\textbf{Figure 7.} Map and trajectory on SmokeRoom s2 in oblique and top view; ground truth dashed. Both maps are built from the same DROID-SLAM keyframe depths, placed with DROID-SLAM's poses (red) or with ours (blue), and both are aligned on the frames before the smoke. DROID-SLAM's scale breaks inside the smoke and its path leaves the scene, while ours continues along the corridor. DROID-SLAM here is an extra run of the unmodified system with map export. Fig. B1 shows top views of all three SmokeRoom test sequences.}
+\end{figure}
+
+\section*{7. Limitations and Next Steps}
+\addcontentsline{toc}{section}{7. Limitations and Next Steps}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Real smoke is one recording (two frame rates and a fold); more real obscurant data is needed.
+  \item Without revisits the scale across dense smoke is recovered only in part, and the ground-plane cue needs a visible floor on both sides of the smoke.
+  \item In-smoke step lengths are still inferred, and slow long-range drift is outside what short-span checks can repair. The system runs offline (0.66 s per frame on top of DROID-SLAM's 0.25 s).
+\end{itemize}
+
+\section*{8. Conclusion}
+\addcontentsline{toc}{section}{8. Conclusion}
+Learned monocular SLAM in smoke and fog fails through a few silent events, not through gradual drift. Checking every step against independent geometry from the same video and repairing only what the evidence rejects turns a failed real-smoke run into a usable one, and most of the gain remains without any loop closure. A detector trained only on SubT-MRS frames with volumetric synthetic smoke recovers verified correspondences inside real smoke, where pretrained detectors see nothing, which makes the interval that was blind partly observable.
+
+The next experiments are specified with the outcome each is designed to show:
+
+\begin{itemize}\setlength\itemsep{1pt}
+  \item A metric-depth prior as a third scale cue (Section 5.5), which unlike the ground plane needs no visible floor. Expected: the scale change across the smoke within 1.5x of the truth, and the no-revisit rows of Table 2 closer to the revisit reference.
+  \item FogFeat step lengths inside the smoke and a FogFeat-defined blind interval. Expected: lower in-smoke error.
+  \item A second real obscurant recording, to test transfer beyond SmokeRoom.
+\end{itemize}
+\clearpage
+\appendix
+
+\section*{Appendix A. Ablations}
+\addcontentsline{toc}{section}{Appendix A. Ablations}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table A1.} Synthetic-smoke generator and training seed (success-AUC, mean of three runs).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.5\linewidth-2\tabcolsep\relax}*{2}{>{\raggedright\arraybackslash}p{\dimexpr0.25\linewidth-2\tabcolsep\relax}}@{}}
+\toprule
+\textbf{FogFeat variant (SubT-MRS only)} & \textbf{SmokeRoom s2} & \textbf{SmokeRoom fold A} \\
+\midrule
+screen-space haze (DHS), seed 0 & pending & pending \\
+volumetric smoke (ours), seed 0 & pending & pending \\
+volumetric smoke (ours), seed 1 & pending & pending \\
+DROID-SLAM & 0.002 & 0.627 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table A2.} Alternatives that did not help (all use only the input video).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.400\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.600\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{idea} & \textbf{outcome} \\
+\midrule
+metric monocular depth as a scale sensor & drifts more than DROID-SLAM (0.47-0.61 vs 0.12-0.19) \\
+smooth scale field from all ratios & fixes one sequence, hurts three (up to -0.15); no safe gate \\
+loop closure with place recognition & most detected loops in smoke are false; the gate leaves no useful loops \\
+spread the gap correction over the interval & robust AUC 0.79 -\textgreater{} 0.57 \\
+gap from a visibility quantile instead of geometry & unstable (robust AUC 0.53-0.79) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Appendix B. Additional Results}
+\addcontentsline{toc}{section}{Appendix B. Additional Results}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table B1.} Real smoke, share of frames within 1 m by region (mean of three runs).}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.400\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.200\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.200\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.200\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{region} & \textbf{DROID-SLAM} & \textbf{ours, s2} & \textbf{ours, s1} \\
+\midrule
+clear & 0\% & 99.6\% & 97.6\% \\
+light or partial smoke & 0\% & 89\% & 59\% \\
+dense smoke (bridged) & 0\% & 32\% & 13\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption*{\textbf{Table B2.} What is known inside the smoke (ground-truth diagnostic, median in-interval position error after alignment). DROID-SLAM's own motion inside the interval is unusable; its rotation error there is 3.5-5.5 degrees per three frames against 0.05 outside.}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.500\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.250\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.250\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{bridging inside the interval} & \textbf{SmokeRoom s2} & \textbf{SmokeRoom s1} \\
+\midrule
+constant-velocity prior between anchored poses (training-free) & 1.5-1.6 m & 1.9-2.6 m \\
+cubic Hermite with boundary velocities & 1.5-2.8 m & 2.0-5.7 m \\
+DROID-SLAM's in-gap shape, deformed to both ends & 2.7-4.2 m & 5.9-6.8 m \\
+FogFeat in-smoke rotations available (frames with $\geq$ 15 inliers) & 87\% & 92\% \\
+FogFeat system, motion prior only (median / share \textless{} 1 m) & pending & pending \\
+FogFeat system, evidence-weighted bridge (5.6) & pending & pending \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{figures/trajectories_smoke.png}
+\caption*{\textbf{Figure B1.} Top view of the three real-smoke test sequences, aligned to ground truth (black). Red: DROID-SLAM; blue: ours, median of three runs.}
+\end{figure}
+
+\end{document}

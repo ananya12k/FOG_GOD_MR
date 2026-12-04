@@ -1,0 +1,6 @@
+# Python packages used by the benchmark harness
+numpy>=1.23
+scipy>=1.10
+matplotlib>=3.7
+PyYAML>=6.0
+opencv-python>=4.5

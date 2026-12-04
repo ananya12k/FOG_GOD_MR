@@ -1,0 +1,4 @@
+DROID-SLAM https://github.com/princeton-vl/DROID-SLAM.git 2dfd39f0dcad44012ca7bbb8aa70b55edbfa9c99
+ORB_SLAM3 https://github.com/UZ-SLAMLab/ORB_SLAM3.git 4452a3c4ab75b1cde34e5505a36ec3f9edcdc4c4
+Rover-SLAM https://github.com/zzzzxxxx111/Rover-SLAM.git 452a37a6d4950762c13c5a9472bb3708302fb3a1
+Rover-SLAM-TG https://github.com/zzzzxxxx111/Rover-SLAM.git 452a37a6d4950762c13c5a9472bb3708302fb3a1

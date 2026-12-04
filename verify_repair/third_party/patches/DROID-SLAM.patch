@@ -1,0 +1,55 @@
+diff --git a/droid_slam/droid.py b/droid_slam/droid.py
+index 39a387b..7c9519a 100644
+--- a/droid_slam/droid.py
++++ b/droid_slam/droid.py
+@@ -73,6 +73,17 @@ class Droid:
+ 
+         del self.frontend
+ 
++        torch.cuda.empty_cache()
++        # Release buffers unused by the low-memory backend on long sequences.
++        image_shape = self.video.images.shape
++        image_dtype = self.video.images.dtype
++        image_device = self.video.images.device
++        self.video.images = torch.empty(0, device=image_device, dtype=image_dtype)
++        self.video.nets = self.video.nets.cpu()
++        if not self.args.upsample:
++            self.video.disps_up = torch.empty(
++                0, device=self.video.disps.device, dtype=self.video.disps.dtype
++            )
+         torch.cuda.empty_cache()
+         print("#" * 32)
+         self.backend(7)
+@@ -81,6 +92,9 @@ class Droid:
+         print("#" * 32)
+         self.backend(12)
+ 
++        self.video.images = torch.empty(
++            image_shape, device=image_device, dtype=image_dtype
++        )
+         camera_trajectory = self.traj_filler(stream)
+         return camera_trajectory.inv().data.cpu().numpy()
+ 
+diff --git a/droid_slam/factor_graph.py b/droid_slam/factor_graph.py
+index a4bac7a..f7a0ee5 100644
+--- a/droid_slam/factor_graph.py
++++ b/droid_slam/factor_graph.py
+@@ -122,7 +122,8 @@ class FactorGraph:
+             ix = torch.arange(len(self.age))[torch.argsort(self.age).cpu()]
+             self.rm_factors(ix >= self.max_factors - ii.shape[0], store=True)
+ 
+-        net = self.video.nets[ii].to(self.device).unsqueeze(0)
++        net_indices = ii.cpu() if self.video.nets.device.type == "cpu" else ii
++        net = self.video.nets[net_indices].to(self.device).unsqueeze(0)
+ 
+         # correlation volume for new edges
+         if self.corr_impl == "volume":
+@@ -281,7 +282,7 @@ class FactorGraph:
+                     motn = torch.cat([coords1 - self.coords0, self.target - coords1], dim=-1)
+                     motn = motn.permute(0,1,4,2,3).clamp(-64.0, 64.0)
+ 
+-                s = 8
++                s = 2
+                 for i in range(self.ii.min(), self.jj.max()+1, s):
+                     v = (self.ii >= i) & (self.ii < i + s)
+                     iis = self.ii[v]

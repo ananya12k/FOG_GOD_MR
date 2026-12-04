@@ -4,6 +4,15 @@
 
 
 
+## Verify-and-repair SLAM and FogFeat (`verify_repair/`)
+
+Monocular SLAM in real smoke (SubT-MRS SmokeRoom): a frozen DROID-SLAM tracker is checked step by step
+against independent two-view geometry and repaired only where the evidence rejects it; the blind interval
+inside dense smoke is handled as one Sim(3) break. FogFeat is a keypoint detector distilled from clear views,
+trained only on SubT-MRS frames with synthetic volumetric smoke. Code, report and setup instructions:
+[`verify_repair/README.md`](verify_repair/README.md). The FogFeat checkpoint is hosted on Hugging Face
+(see `verify_repair/hf_release/`).
+
 ## Repository layout
 
 | Folder | What it does |
@@ -11,6 +20,7 @@
 | `defogging/` | Training launchers, fine-tuning data builder, image-quality and ORB-feature evaluation |
 | `slam/droid/` | DROID-SLAM install, per-clip run and scoring, full experiment matrix, summary |
 | `results/` | Result tables from the mid-evaluation |
+| `verify_repair/` | Verify-and-repair SLAM, FogFeat training, smoke benchmark harness, final report |
 
 ### `defogging/`
 
