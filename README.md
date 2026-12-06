@@ -1,4 +1,4 @@
-# FOG_GOD_MR_Project
+# FOG_GOD_MR
 
 <p align="center"><img src="assets/demo_smokeroom.gif" width="100%" alt="DROID-SLAM vs ours (with FogFeat) on SubT-MRS SmokeRoom"></p>
 
