@@ -1,5 +1,9 @@
 # FOG_GOD_MR_Project
 
+<p align="center"><img src="assets/demo_smokeroom.gif" width="100%" alt="DROID-SLAM vs ours (with FogFeat) on SubT-MRS SmokeRoom"></p>
+
+*SubT-MRS SmokeRoom s2, played at about 7× real time. Top left: camera view; blue = FogFeat matches to frame k+3 that pass two-view geometry. Bottom left: verified matches per detector and camera position error over time (grey band = dense smoke). Right: DROID-SLAM (top) and ours with FogFeat (bottom) against the dashed ground truth.*
+
 **Can monocular visual SLAM keep working in fog and smoke?** The project has two stages.
 
 1. **Defogging (mid-evaluation, `defogging/`, `slam/droid/`).** We add physically based synthetic fog to real and
